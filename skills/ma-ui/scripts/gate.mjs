@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Ma-UI finish gate: opens the page in headless Chrome and measures what a manual checklist misses.
 // Usage:
-//   node gate.mjs <file.html | http://localhost:PORT/path> [--widths 1440x900,390x844] [--rounds 3]
+//   node gate.mjs <file.html | http://localhost:PORT/path> [--widths 1440x900,768x1024,390x844] [--rounds 3]
 //                 [--stops 0,25,50,75,100] [--wait 900] [--state .ma-ui/gate.json] [--reset] [--json] [--chrome /path] [--login steps.json]
 // Exit: 0 = no FAIL · 2 = FAILs remain, rounds left (fix, re-run) · 3 = FAILs remain, rounds used up (report to user) · 1 = error
 // Needs puppeteer-core (looked up from the current folder, then this script's folder):  npm i -D puppeteer-core
@@ -16,7 +16,7 @@ const argv = process.argv.slice(2);
 const opt = (name, def) => { const i = argv.indexOf('--' + name); return i >= 0 ? (argv[i + 1] ?? true) : def; };
 const flag = (name) => argv.includes('--' + name);
 const target = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && !['--reset', '--json'].includes(argv[i - 1])));
-if (!target) { console.error('usage: node gate.mjs <file.html | http://localhost:PORT/> [--widths 1440x900,390x844] [--rounds 3] [--reset] [--json]'); process.exit(1); }
+if (!target) { console.error('usage: node gate.mjs <file.html | http://localhost:PORT/> [--widths 1440x900,768x1024,390x844] [--rounds 3] [--reset] [--json]'); process.exit(1); }
 
 // ---------------------------------------------------------------- local-only target
 let url;
@@ -42,7 +42,9 @@ const chrome = opt('chrome') || process.env.CHROME_PATH || ['/usr/bin/google-chr
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) => fs.existsSync(p));
 if (!chrome) { console.error('gate: Chrome not found. Pass --chrome /path or set CHROME_PATH.'); process.exit(1); }
 
-const widths = String(opt('widths', '1440x900,390x844')).split(',').map((s) => s.split('x').map(Number));
+const widths = String(opt('widths', '1440x900,768x1024,390x844')).split(',').map((s) => s.split('x').map(Number));
+// a tablet width checks layout only (overflow, collisions, screenshots) when a desktop width in the same run already covers the document checks
+const isFull = (w) => w > 480 && (w >= 1024 || !widths.some(([x]) => x >= 1024));
 const stops = String(opt('stops', '0,25,50,75,100')).split(',').map(Number).filter((n) => n >= 0 && n <= 100);
 const stopWait = Number(opt('wait', 900));
 const CDN_OK = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|rsms\.me|api\.fontshare\.com|cdn\.fontshare\.com)$/i;
@@ -70,7 +72,7 @@ async function login(page) {
   }
 }
 async function open(page, w, h, { js = true, reduced = false } = {}) {
-  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: w <= 480, hasTouch: w <= 480 });
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: w < 1024, hasTouch: w < 1024 });
   await page.setJavaScriptEnabled(js);
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }]);
   await page.evaluateOnNewDocument(() => {
@@ -90,8 +92,29 @@ async function warmScroll(page) {   // lazy content and scroll reveals mount bef
   });
 }
 
+// buttons and links with no accessible name, by Chrome's own computed name (so aria-label, alt, svg <title> and aria-labelledby all count)
+const NAMED_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'switch', 'DisclosureTriangle']);
+async function namelessControls(page) {
+  const cdp = await page.createCDPSession(); const found = [];
+  const describe = function () {
+    if (this.tagName === 'INPUT' && !/^(submit|reset|button|image)$/.test(this.type)) return null;   // form fields belong to the label check
+    const one = (e) => e.id ? '#' + e.id : e.tagName.toLowerCase() + [...e.classList].slice(0, 2).map((c) => '.' + c).join('');
+    const parts = [one(this)];
+    for (let p = this.parentElement; p && p !== document.body && parts.length < 3 && !parts[0].startsWith('#'); p = p.parentElement) parts.unshift(one(p));
+    return parts.join(' > ');
+  };
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  for (const n of nodes) {
+    if (n.ignored || !n.backendDOMNodeId || !NAMED_ROLES.has(n.role?.value) || (n.name?.value || '').trim()) continue;
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: n.backendDOMNodeId });
+    const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, functionDeclaration: describe.toString() });
+    if (result.value) found.push(result.value);
+  }
+  await cdp.detach(); return found;
+}
+
 // ---------------------------------------------------------------- the in-page checks (one width)
-const PAGE_CHECKS = ({ w, h }) => {
+const PAGE_CHECKS = ({ w, h, full }) => {
   const out = [];
   const add = (level, id, where, msg) => out.push({ level, id, where, msg });
   const sel = (el, d = 0) => {
@@ -130,6 +153,8 @@ const PAGE_CHECKS = ({ w, h }) => {
       return true;
     });
     if (small.length) add('FAIL', 'tap-size', `${w}px`, `${small.length} targets under 44×44px, e.g. ${small.slice(0, 4).map((e) => `${sel(e)} (${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)})`).join(' · ')}`);
+  }
+  if (w < 1024) {
     // collisions between interactive targets
     const rs = interactive.map((e) => [e, e.getBoundingClientRect()]); const hits = [];
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
@@ -140,7 +165,7 @@ const PAGE_CHECKS = ({ w, h }) => {
     if (hits.length) add('FAIL', 'collide', `${w}px`, `${hits.length} overlapping targets: ${hits.slice(0, 3).join(' · ')}`);
   }
 
-  if (w === 1440 || !mobile) {
+  if (full) {
     // document basics
     if (!document.documentElement.lang) add('FAIL', 'lang', 'html', 'no lang attribute on <html>');
     if (!document.querySelector('meta[name=viewport]')) add('FAIL', 'viewport-meta', 'head', 'no <meta name="viewport">');
@@ -312,6 +337,7 @@ const PAGE_CHECKS = ({ w, h }) => {
 };
 
 // ---------------------------------------------------------------- run
+const namelessSeen = new Set();
 try {
   for (const [w, h] of widths) {
     const page = await browser.newPage(); const errs = []; const remote = new Map();
@@ -322,7 +348,10 @@ try {
         if (/^https?:$/.test(u.protocol) && u.host !== own && !CDN_OK.test(u.hostname)) remote.set(u.host, (remote.get(u.host) || 0) + 1); } catch {}
     });
     await open(page, w, h); await warmScroll(page);
-    for (const f of await page.evaluate(PAGE_CHECKS, { w, h })) add(f.level, f.id, f.where, f.msg);
+    for (const f of await page.evaluate(PAGE_CHECKS, { w, h, full: isFull(w) })) add(f.level, f.id, f.where, f.msg);
+    const nameless = (await namelessControls(page)).filter((s) => !namelessSeen.has(s));   // every width: a phone menu button doesn't exist on desktop
+    if (nameless.length) add('FAIL', 'control-name', `${w}px`, `${nameless.length} buttons or links have no accessible name: ${[...new Set(nameless)].slice(0, 4).join(' · ')} (add visible text or an aria-label; interaction-safety.md §2)`);
+    nameless.forEach((s) => namelessSeen.add(s));
     if (errs.length) add('FAIL', 'console-error', `${w}px`, [...new Set(errs)].slice(0, 3).join(' | ').slice(0, 300));
     await page.screenshot({ path: path.join(outDir, `${w}.png`), fullPage: false });
     if (remote.size && w === widths[0][0]) add('WARN', 'hotlinked', [...remote.keys()].slice(0, 4).join(' · '), `${[...remote.values()].reduce((a, b) => a + b, 0)} images, videos or fonts load from other sites: download them into the project before shipping`);
@@ -358,7 +387,7 @@ try {
       await page.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true }); await sleep(400);
       const sw = await page.evaluate(() => document.scrollingElement.scrollWidth);
       if (sw > 321) add('FAIL', 'overflow-320', '320px', `page is ${sw}px wide on a 320px screen`);
-    } else {
+    } else if (isFull(w)) {
       // keyboard: walk Tab through the page; every stop must be visible and show focus
       await page.evaluate(() => scrollTo(0, 0));
       const seen = new Set(); let noRing = [], invisible = [];

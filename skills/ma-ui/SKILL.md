@@ -113,7 +113,7 @@ Skip this if the locked concept is fully code-drawn. Otherwise, read `references
 
 ### Phase 6: Build
 
-Implement the chosen concept in the real codebase, in this order:
+Implement the chosen concept in the real codebase, in the order below. Before building any form, dialog, live value, drag interaction or chart, read `references/interaction-safety.md`.
 
 1. **Tokens** (colour, type roles, easing, spacing): `references/craft.md`. Set up the three layers (palette → roles → component knobs) and the `theme.js` bridge for charts, canvas and meta tags **before** building any component (§1.1). In Keep and Evolve, move hard-coded colours you touch into tokens first.
 2. **The concept's frame or token**: the object, surface or scene the UI lives in. If it's 3D (level 2–3), follow `references/scenes-3d.md`: build and bake ahead of time in Blender (MCP or headless CLI) or a build script, run cheap at runtime, and ship a still-image fallback.
@@ -165,6 +165,7 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 - [ ] Idle for 30 seconds: continuous life, at least one random beat, and the rare event all happen; nothing feels busy
 - [ ] The build meets the quality line; every section has one job; the squint test lands on the right anchor; wayfinding answers "where am I / how do I get back"
 - [ ] Finish standard (`ux-foundations.md`): every control has default, hover, pressed, focus-visible, disabled and loading states; forms validate on blur and keep input; submitting buttons keep their width and can't double-submit; buttons name the result; real quotes; images reserve their space; favicon, `theme-color`, share image (readable at ~160px), designed 404
+- [ ] Forms, dialogs, drags, long text and charts pass the checklist in `interaction-safety.md` §6; every drag also works with a click and from the keyboard
 - [ ] No literal colours outside the tokens file: buttons, stripes, lines, charts, canvas, SVG and meta `theme-color` all follow the role tokens; changing `--accent` alone would re-theme every page
 - [ ] One highlight device for the whole site, from the concept (`craft.md` §4.6); the accent marks only the one action or idea that matters per screen
 - [ ] Every animation maps to a moment in the motion plan (`microinteractions.md`); nothing was added "because the catalogue has it"; at most one attention device per screen
@@ -181,6 +182,7 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 |---|---|
 | `references/slop-audit.md` | Phase 1 |
 | `references/ux-foundations.md` | Phase 1 (quality line, one job per section, wayfinding, content stress test, squint test) and Phases 6–7 (finish standard for controls, forms, copy, images, finishing touches; the final report) |
+| `references/interaction-safety.md` | Phase 6 (form errors, dialogs and focus, live updates, a non-drag way for every drag, long text, which chart) and Phase 7 (its hand-tested checklist) |
 | `references/rtl.md` | Phase 1, when the screen is in Arabic, Persian, Urdu or Hebrew (its rules override the others) |
 | `references/concepts.md` | Phase 3 (pitch method, template, examples, HTML prototype rules) |
 | `references/prototype-picker.md` | Phase 3, Round B (picker harness, variant rules, hand-off table) |
@@ -194,4 +196,4 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 | `references/reference-intake.md` | Phase 1, when the user gives sites, videos or screenshots to learn from |
 | `references/techniques.md` | Phase 6 (falling objects, scene states/seasons, light shafts, high-res materials, pixel ratio, creatures, code-drawn illustration) |
 | `references/scroll-moments.md` | Phase 3 (a scroll moment as the signature, landing/experience pages only) and Phase 6 (engine, scroll film, layered stage, drawn path, reel, apron, safe reveals, fit-to-width type) |
-| `references/finish-gate.md` + `scripts/gate.mjs` | Phase 1 (measured audit) and Phase 7 (finish gate: overflow, tap size, contrast, motion, copy, keyboard, reduced motion, no-JS, scroll checkpoints + stuck stages, font fallback, first-paint flash, video, hotlinked assets) |
+| `references/finish-gate.md` + `scripts/gate.mjs` | Phase 1 (measured audit) and Phase 7 (finish gate: overflow at desktop, tablet and phone, tap size, control names, contrast, motion, copy, keyboard, reduced motion, no-JS, scroll checkpoints + stuck stages, font fallback, first-paint flash, video, hotlinked assets) |
