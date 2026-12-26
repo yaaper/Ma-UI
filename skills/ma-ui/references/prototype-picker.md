@@ -1,11 +1,11 @@
 # Prototype picker (Round B)
 
-The selected concepts live **behind one page with a switcher**, so the user flips between them full-size in the same place, instead of opening separate files.
+The selected concepts live **behind one page with a switcher**, so the user flips between them full-size in the same place, instead of opening separate files. Adapted from Emil Kowalski's prototype skill (see `CREDITS.md`).
 
 ## Rules
 
 1. **Never touch production code.** The prototypes live in an isolated surface: `design-concepts/index.html` (standalone), or an isolated route such as `/prototypes/<slug>` when the project has a dev server. Nothing in production imports from it.
-2. **Each variant diverges on a named axis.** Before building, state each variant's name and axis in a phrase. Names describe the direction ("Smart board", "Ledger", "Flight plan"), never "Option A". If two variants would differ only in colour or copy, they're one variant; replace one.
+2. **Each variant diverges on a named axis.** Before building, state each variant's name and axis in a phrase. Names describe the direction ("Smart board", "Ledger", "Flight plan"), never "Option A". If two variants would differ only in colour or copy, they're one variant; replace one. No two variants may share the same ground or background type, the same picture or illustration style, or the same display font family.
 3. **Every variant fully works:**
    - real project content
    - the signature interaction

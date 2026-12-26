@@ -33,8 +33,59 @@ Define these once and use only these. All values are placeholders; derive them f
   --ease-in-out-soft: cubic-bezier(.65, 0, .35, 1);   /* loops, back-and-forth */
 }
 ```
-- Name tokens after their role or the concept (`--board-bezel`, `--marker-blue`), not `--purple-500`.
 - Data colours (chart series, status) come from the concept's palette and must be distinguishable for colour-blind users.
+
+### 1.1 One source of truth (so a theme change is one edit)
+**The rule:** every colour, and every other themable value (radius, shadow, font, easing), is defined **once** in the tokens file. Everything else, on every page, component, chart, canvas and SVG, only **refers** to a token. No component holds its own copy of a colour: no hex, `rgb()`/`hsl()`/`oklch()` literals, and no hue utility classes like `bg-green-600` or `border-emerald-300` outside the tokens file.
+
+**Three layers:**
+```css
+/* tokens.css: the only file with real colour values */
+:root {
+  /* 1. palette: raw values, named by what they are in the concept (never used by components directly) */
+  --chalk-green: oklch(0.55 0.13 150);
+  --board-ink:   oklch(0.18 0.01 160);
+
+  /* 2. roles: what the colour is FOR (components use these) */
+  --accent:      var(--chalk-green);
+  --accent-ink:  oklch(0.98 0 0);                                     /* text/icons on the accent */
+  --line:        color-mix(in oklab, var(--accent) 30%, transparent); /* dividers, rules, strokes */
+  --focus-ring:  var(--accent);
+
+  /* 3. components: only where a component needs its own knob, always pointing at a role */
+  --button-bg:   var(--accent);
+  --stripe-bg:   var(--accent);
+}
+```
+```css
+/* components: references only */
+.button  { background: var(--button-bg); color: var(--accent-ink); }
+.stripe  { background: var(--stripe-bg); }
+.divider { border-color: var(--line); }
+```
+- **Roles, not hues.** Components never say "green"; they say `--accent`, `--line`, `--surface`, `--danger`. Renaming the theme never means renaming tokens.
+- **Derive, don't duplicate.** Hover, pressed, muted, line and tint variants are mixed from the role (`color-mix(in oklab, var(--accent) 85%, black)`), so they follow automatically.
+- **Tailwind:** map the theme to the variables (`colors: { accent: 'var(--accent)', line: 'var(--line)', … }`) and use `bg-accent`, `border-line`. Don't use the default hue palette (`green-600`) in components.
+- **CSS-in-JS / component libraries:** the library's theme object reads the same variables; don't hard-code it.
+
+**Places CSS variables don't reach on their own** read the tokens through one small helper:
+```js
+// theme.js: the single bridge from tokens to JS consumers
+const root = document.documentElement;
+export const token = (name) => getComputedStyle(root).getPropertyValue(`--${name}`).trim();
+export function onThemeChange(fn) {               // re-run consumers when tokens or the theme class change
+  const mo = new MutationObserver(() => fn()); mo.observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fn); fn(); return () => mo.disconnect();
+}
+// charts:      onThemeChange(() => chart.update({ color: token('accent'), gridColor: token('line') }))
+// canvas/WebGL: onThemeChange(() => uniforms.uAccent.value.set(token('accent')))
+// meta theme-color: onThemeChange(() => document.querySelector('meta[name=theme-color]').content = token('surface'))
+```
+- **SVG:** inline icons and illustrations use `currentColor` or `var(--token)` in `fill`/`stroke`, never a literal colour; colour comes from the parent's `color`.
+- **Generated or exported assets** (share image, email templates, PDFs) are built from the same tokens file, never from a copied value.
+- **Light and dark themes** are a second set of role values (`[data-theme="dark"] { --accent: …; --surface: …; }`), not separate component styles.
+
+**Changing the theme** means editing the **palette and role values in the tokens file**, and nothing else. Never search-and-replace colour names across components. If a theme change *needs* a component edit, that component was holding its own colour: move it to a token first.
 
 ## 2. Typography in use
 - **Big headings:** line-height `1.0–1.1`, letter-spacing `-0.01em` to `-0.03em`, `text-wrap: balance`. Choose the display weight to suit the font; medium often reads more crafted than bold.
@@ -112,7 +163,14 @@ function attachGlow(host, { rest = false } = {}) {
 - One faint texture layer: a dot grid, noise, paper grain or glare streaks, at 3–6% opacity.
 - **Glass or screen glare** (good for frames such as boards, devices and windows): two or three diagonal soft white bands at 4–8% opacity, which can drift a few pixels with the pointer.
 
-### 4.6 Signature word
+### 4.6 The highlight (one idea per site, from the concept)
+Emphasis inside text should come from the project's idea, not from a default. **Plain bold, a coloured word, a yellow marker or gradient text are the AI defaults.** Choose **one** highlight device per site, use it sparingly (a key phrase per section at most), and keep it readable and accessible (the text stays real text with real contrast):
+- **A hand-made mark:** a marker underline or circle drawn as an SVG path (draws itself once, `craft.md` §4.8). It suits boards, notebooks, classrooms and handwriting concepts.
+- **An editor's mark:** a proofreader's insertion caret, a struck-through word with the correction above, a margin annotation. It suits writing, publishing and legal concepts.
+- **A change of typeface:** the key word set in the concept's accent face (handwriting, a serif italic, a stencil, an LCD face).
+- **A material:** a slab of ink swiped behind the phrase, a tape strip, a stamp, a highlighter that matches the concept's own tools.
+- **The signature shimmer** (below): only for a hero word in Persuade/Experience pages, and only when light *is* the concept.
+
 ```css
 .sig { position: relative; display: inline-block; color: transparent;
   text-shadow: 0 0 7px color-mix(in oklab, var(--accent) 40%, transparent),

@@ -1,6 +1,6 @@
 # Motion rules: how things move
 
-Ma-UI decides **what is alive** (the concept, idle life, signature interactions). This file decides **how each thing moves**, so the motion feels crafted rather than decorative.
+Ma-UI decides **what is alive** (the concept, idle life, signature interactions). This file decides **how each thing moves**, so the motion feels crafted rather than decorative. Adapted from Emil Kowalski's design-engineering rules (see `CREDITS.md`).
 
 ## 0. Two layers: where life is allowed
 
@@ -123,7 +123,7 @@ Put every animation on trial; keeping it has to be justified.
 |---|---|
 | Motion on keyboard actions, in-app route changes, tab switches, rows | Delete |
 | Data re-animating on every mount or refresh | Delete (keep real value changes only) |
-| Fade-in-on-scroll on every section | Delete. Keep at most a hero entrance, plus a reveal where it explains something |
+| Fade-in-on-scroll on every section | Delete. Keep at most a hero entrance, plus a reveal where it explains something. (A deliberate **scroll moment**, one pinned stage that performs the concept on a landing page, is different: build it with `scroll-moments.md`) |
 | Hover scale or lift on cards that aren't the main action | Reduce to a colour/opacity change, ≤150ms |
 | Infinite pulse, shimmer or glow on a **control** | Run once, or a static end state. (Loops belong to the life layer only) |
 | Stagger over 80ms per item or 300ms in total | Cap it at ~30ms, or fade the group as one |

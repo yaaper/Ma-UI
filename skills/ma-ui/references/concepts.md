@@ -47,7 +47,7 @@ Use **physical verbs from the domain**, not generic UI verbs:
 > drag · swipe · flip · tear · peel · stamp · stack · pin · fold · roll · pour · stir · blow · shake · wind up · tune · dial · press-and-hold · scrub · draw · erase · light · open · close · unlock · knock · brush past
 
 - **Signature**: the one interaction that acts out the concept (it gets the self-demo).
-- **Micro**: small responses on everyday elements (buttons, rows, cards, nav, inputs) *in the concept's language*. A board's buttons press like magnets; a ledger's rows get a pencil tick.
+- **Micro**: small responses on everyday elements (buttons, rows, cards, nav, inputs) *in the concept's language*. A board's buttons press like magnets; a ledger's rows get a pencil tick. Choose them from `microinteractions.md` **by the project's real moments** (save, sort, open, delete, load…), filtered by frequency and surface: not the whole catalogue, and nothing without a moment.
 - **Hidden reward**: reversible, discovered by curiosity (put it back, undo, a second click, a keyboard shortcut).
 - The **cursor** is a force or a light: brushing past things moves or lights them.
 
@@ -85,6 +85,7 @@ Rules:
 
 ## 4. Generate wide, then score honestly
 
+0. **Name the obvious idea first, and set it aside.** Write down the first look that comes to mind for this kind of product (the one everybody would get). Only pitch it if the brief truly calls for it, and say so. Thousands of projects get that first idea.
 1. Generate **at least 10 raw concepts**, spread across all four archetypes.
 2. Score each one 1–5:
 
@@ -99,13 +100,16 @@ Rules:
 
 3. **Drop anything scoring below 4 on Interactive or Alive**, however pretty it is.
 4. **Pitch the top 3**, from different archetypes where possible, with their scores. If fewer than 3 pass, generate more. **Never pad the list with weak filler.**
+5. **The 3 must be truly different:** no two share the same ground or background type (photo, flat, texture, scene, 3D), the same picture or illustration style, or the same display font family. Three tints of one idea teach the user nothing.
 
 ## 5. Pitch template (Round A, text)
 
 ```
 ### <Concept name>, <archetype(s)>   [Fit 5 · Interactive 5 · Alive 4 · Reach 4 · Legibility 5 · Feasible 4]
 One line: <the idea in plain words>
+Quality line: <one line that defines quality for this project, used to settle trade-offs (ux-foundations.md)>
 Why it fits: <link to the project's world and users>
+Recurring object: <the concept's one object or motif that comes back on every page or screen (the board, the badge, the bus…), or none>
 
 The first 30 seconds:
   0s    <what loads: still image or poster, then what wakes up>
@@ -117,12 +121,14 @@ The first 30 seconds:
 
 Idle life:     continuous: … | beat: … | rare: …
 Interactions:  signature: … | micro: …, …, … | hidden: …
+Motion plan:   <3–6 key rows: moment → pick (in the concept's language) → why>; full plan in microinteractions.md format
 Data as life:  <how real data moves the scene> (apps and dashboards)
 Through the UI: <nav, buttons, loading, empty, errors, success, toggles, footer>
 Type direction: <character; decided at check-in 3>
 Colour, material, light: <temperature, surfaces, light source, time of day>
 Sound (optional): <what, and only after a user gesture, with a mute control>
 3D level: <0 still/video · 1 2.5D · 2 hero object · 3 baked scene>, see scenes-3d.md
+Scroll moment (landing / experience pages only): <none | the one sentence: "scrolling <does what>">, built with <film | layered stage | drawn path | reel>; see scroll-moments.md
 Cost: <CSS | canvas | three.js / r3f | physics | Blender bake | image assets>, and an honest effort estimate
 ```
 

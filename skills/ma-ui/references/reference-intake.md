@@ -34,7 +34,8 @@ Story:        what it is, who it's for, the emotional arc, section order
 Concept:      the idea (Frame / Token / Ritual / Living material), and how far it reaches into the UI
 Layout:       framing, grid, sticky zones, density, how space is used
 Type:         families (custom? which foundry?), roles, sizes, tracking
-Colour/light: palette and temperature, light source, materials, grade
+Colour/light: palette as hex values with roughly how much of the frame each covers, temperature, light source, materials, grade
+Mood:         three words
 Motion:       the idle life at three time scales, entrances, hovers, the signature interaction,
               easing and durations (measured from frames where possible), choreography
 Tech:         libraries and techniques (CSS / canvas / WebGL / physics / video), loading strategy,

@@ -28,6 +28,7 @@ The user owns the idea. You understand the project, propose options, build proto
 5. **Keep everything that works:** content, routes, data, forms, auth, accessibility.
 6. **No preset theme.** Every hue, metaphor and font traces back to this project. The examples in the references are for thinking, not copying.
 7. **Use the project's stack.** Add a library (three.js, a physics engine, a font tool) only when the chosen concept needs it, and say so first.
+8. **One source of truth for the theme.** Every colour and themable value lives once in the tokens file. Components, pages, charts, canvas and SVG only refer to role tokens (`--accent`, `--line`…), never literal colours. A theme change is an edit to the tokens file, never a search-and-replace across components (`craft.md` §1.1).
 
 ---
 
@@ -42,6 +43,7 @@ The user owns the idea. You understand the project, propose options, build proto
   - the domain's **physical world**: objects, places, materials, rituals and sounds it brings to mind
 - **Look at it:** screenshot every main screen at desktop and mobile width (headless browser or the project's dev server). Log in if needed, asking for credentials if you don't have them. **Scroll through the whole page before capturing** (step down to the bottom and back), so lazy-loaded sections, images and charts are actually rendered; otherwise the audit misses everything below the fold.
 - **RTL check:** if the screen is (or should be) in Arabic, Persian, Urdu or Hebrew, read `references/rtl.md` now. Its rules override the rest of Ma-UI for type, tracking, line height, direction and fonts.
+- **Structure and quality:** list what the site must do and who visits; check that every section has one job (cut, merge, rename). Draft a **one-line definition of quality** for this project (`references/ux-foundations.md`). Check wayfinding, content stress (longest title, 2 items, 200 items) and the squint test on the current UI.
 - **List the identity assets:** everything that already gives the UI character (frames, metaphors, fonts, ornaments, illustrations, colours, spacing habits, motion) with a one-line note on why each works.
 - **Run the slop audit** → `references/slop-audit.md`. Mark which findings are real slop and which are identity assets that only *look* similar. Assets are never slop. Running `scripts/gate.mjs` on the current page gives measured findings (overflow, tap sizes, contrast, motion, copy) to add to the audit; see `references/finish-gate.md`.
 - **References from the user** (sites, videos, screenshots to learn from)? Do the intake in `references/reference-intake.md`:
@@ -49,7 +51,7 @@ The user owns the idea. You understand the project, propose options, build proto
   - frames at the story beats
   - an analysis in layers, ending with *Learn* (principles to carry over) and *Don't copy* (their signature elements)
 
-Write a short **Project read** for the user: purpose, users, setting, usage frequency, identity assets, top slop findings, and what the references teach.
+Write a short **Project read** for the user: purpose, users, setting, usage frequency, the draft quality line, structure problems, identity assets, top slop findings, and what the references teach.
 
 ### Phase 2: Check-in 1, the mode
 
@@ -113,7 +115,7 @@ Skip this if the locked concept is fully code-drawn. Otherwise, read `references
 
 Implement the chosen concept in the real codebase, in this order:
 
-1. **Tokens** (colour, type roles, easing, spacing): `references/craft.md`
+1. **Tokens** (colour, type roles, easing, spacing): `references/craft.md`. Set up the three layers (palette → roles → component knobs) and the `theme.js` bridge for charts, canvas and meta tags **before** building any component (§1.1). In Keep and Evolve, move hard-coded colours you touch into tokens first.
 2. **The concept's frame or token**: the object, surface or scene the UI lives in. If it's 3D (level 2–3), follow `references/scenes-3d.md`: build and bake ahead of time in Blender (MCP or headless CLI) or a build script, run cheap at runtime, and ship a still-image fallback.
 3. **Type roles** wired to the chosen fonts.
 4. **Light and material** on key surfaces: `references/craft.md`
@@ -123,7 +125,15 @@ Implement the chosen concept in the real codebase, in this order:
    - **Easing and durations:** strong ease-out, UI motion under 300ms.
    - **Choreography:** one entrance per container, non-uniform staggers.
    - **Gestures:** 1:1 tracking, then a spring seeded with the release velocity.
-6. **Life and physics**: ambient loop, idle beats, pointer reaction, signature interaction: `references/life-and-physics.md`. Use the user's tuned values from Round B. For specific effects (falling objects, scene states and seasons, light shafts, high-resolution materials, pixel ratio, small creatures, code-drawn illustration), follow `references/techniques.md`.
+   - **Microinteractions are chosen, not applied:** build the **motion plan** from `references/microinteractions.md`:
+     1. list the project's real moments (save, delete, sort, open, step, add to cart, load, error, success…)
+     2. tag each by frequency, surface, stakes and wait time
+     3. pick only matching recipes, at most one attention device and one delight moment per screen, with the richest motion on success and ending moments
+     4. express each pick in the concept's language
+     5. keep the user's strikes from the plan shown in Round A (or the Evolve list)
+
+     Every animation in the build maps to a row in that plan.
+6. **Life and physics**: ambient loop, idle beats, pointer reaction, signature interaction: `references/life-and-physics.md`. Use the user's tuned values from Round B. For specific effects (falling objects, scene states and seasons, light shafts, high-resolution materials, pixel ratio, small creatures, code-drawn illustration), follow `references/techniques.md`. If the concept's signature is a **scroll moment** (landing and experience pages only: a scroll film, a layered stage, a drawn path, a sideways reel), build it with `references/scroll-moments.md`: one shared animation loop, pinned stages, beats written as windows, the apron hand-off, reveals that never leave content hidden.
 7. **Removal pass**: put every animation on trial (`motion.md` §6) and delete or reduce what can't justify itself.
 8. **Copy** that speaks the concept (labels, empty states, loading, toggles, endings).
 9. **Hardening**: performance, capability gating, reduced motion, accessibility (`life-and-physics.md` → "Shipping it").
@@ -135,6 +145,7 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 - **Run the finish gate first:** `node <skill>/scripts/gate.mjs <page or localhost URL>` (`references/finish-gate.md`). Fix the FAILs and re-run, up to 3 rounds; then read the WARNs and look at its screenshots. If rounds run out, list the remaining FAILs for the user.
 - Before/after screenshots of every main screen at desktop and mobile width. A short GIF or frame sequence of the signature interaction and the idle life, if possible.
 - Self-check (below), then ask: *"What should I push further, tone down, or undo?"*
+- **Final report** (`ux-foundations.md`): the quality line and how the build meets it, the fonts and why, the colour tokens with calculated contrast ratios, what was removed or fixed, the motion plan, and any assumptions.
 - At the end, update the project's entry in `~/.ma-ui/history.json` (final fonts, palette, 3D level).
 - Iterate on their answer.
 
@@ -152,6 +163,11 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 - [ ] `prefers-reduced-motion` gives a beautiful static state; animation loops pause off screen; DPR capped; AA contrast
 - [ ] No slop tells left from the audit (excluding identity assets)
 - [ ] Idle for 30 seconds: continuous life, at least one random beat, and the rare event all happen; nothing feels busy
+- [ ] The build meets the quality line; every section has one job; the squint test lands on the right anchor; wayfinding answers "where am I / how do I get back"
+- [ ] Finish standard (`ux-foundations.md`): every control has default, hover, pressed, focus-visible, disabled and loading states; forms validate on blur and keep input; submitting buttons keep their width and can't double-submit; buttons name the result; real quotes; images reserve their space; favicon, `theme-color`, share image (readable at ~160px), designed 404
+- [ ] No literal colours outside the tokens file: buttons, stripes, lines, charts, canvas, SVG and meta `theme-color` all follow the role tokens; changing `--accent` alone would re-theme every page
+- [ ] One highlight device for the whole site, from the concept (`craft.md` §4.6); the accent marks only the one action or idea that matters per screen
+- [ ] Every animation maps to a moment in the motion plan (`microinteractions.md`); nothing was added "because the catalogue has it"; at most one attention device per screen
 - [ ] Motion passes `motion.md` §9 "Never ship": no `transition: all`, `scale(0)`, `ease-in`, motion on keyboard or 100+/day surfaces, loops on controls or data, uniform staggers, or choreography that blocks a click
 - [ ] 3D scenes: within budget on an integrated GPU (measured, not guessed), poster first, fallback on weak devices and reduced motion
 - [ ] Table row states read apart: header, normal row, hover, selected and keyboard focus are each recognisable at a glance
@@ -164,10 +180,12 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 | File | Read when |
 |---|---|
 | `references/slop-audit.md` | Phase 1 |
+| `references/ux-foundations.md` | Phase 1 (quality line, one job per section, wayfinding, content stress test, squint test) and Phases 6–7 (finish standard for controls, forms, copy, images, finishing touches; the final report) |
 | `references/rtl.md` | Phase 1, when the screen is in Arabic, Persian, Urdu or Hebrew (its rules override the others) |
 | `references/concepts.md` | Phase 3 (pitch method, template, examples, HTML prototype rules) |
 | `references/prototype-picker.md` | Phase 3, Round B (picker harness, variant rules, hand-off table) |
 | `references/motion.md` | Phase 6 (two layers, frequency gate, easing and duration, choreography, gestures, removal pass, motion performance) |
+| `references/microinteractions.md` | Phase 3 (the micro-interactions and motion plan in pitches) and Phase 6 (the moment-first selection method, the catalogue, component vocabulary) |
 | `references/fonts.md` | Phase 4 (approved list, avoid list, custom font pipeline, specimen page) |
 | `references/assets.md` | Phase 5 (what can be animated from images, asset list, chat-app prompts, checking and processing) |
 | `references/craft.md` | Phase 6 (tokens, colour, type roles, light and material recipes, motion system) |
@@ -175,4 +193,5 @@ At each step, re-check the hard rules. If a step would remove an identity asset 
 | `references/scenes-3d.md` | Phase 3 (3D level and cost in pitches) and Phase 6 (Blender/three.js/r3f pipeline, baking, realism and smoothness rules, testing) |
 | `references/reference-intake.md` | Phase 1, when the user gives sites, videos or screenshots to learn from |
 | `references/techniques.md` | Phase 6 (falling objects, scene states/seasons, light shafts, high-res materials, pixel ratio, creatures, code-drawn illustration) |
-| `references/finish-gate.md` + `scripts/gate.mjs` | Phase 1 (measured audit) and Phase 7 (finish gate: overflow, tap size, contrast, motion, copy, keyboard, reduced motion, no-JS) |
+| `references/scroll-moments.md` | Phase 3 (a scroll moment as the signature, landing/experience pages only) and Phase 6 (engine, scroll film, layered stage, drawn path, reel, apron, safe reveals, fit-to-width type) |
+| `references/finish-gate.md` + `scripts/gate.mjs` | Phase 1 (measured audit) and Phase 7 (finish gate: overflow, tap size, contrast, motion, copy, keyboard, reduced motion, no-JS, scroll checkpoints + stuck stages, font fallback, first-paint flash, video, hotlinked assets) |

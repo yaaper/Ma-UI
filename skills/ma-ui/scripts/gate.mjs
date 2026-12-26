@@ -2,11 +2,12 @@
 // Ma-UI finish gate: opens the page in headless Chrome and measures what a manual checklist misses.
 // Usage:
 //   node gate.mjs <file.html | http://localhost:PORT/path> [--widths 1440x900,390x844] [--rounds 3]
-//                 [--state .ma-ui/gate.json] [--reset] [--json] [--chrome /path/to/chrome] [--login steps.json]
+//                 [--stops 0,25,50,75,100] [--wait 900] [--state .ma-ui/gate.json] [--reset] [--json] [--chrome /path] [--login steps.json]
 // Exit: 0 = no FAIL · 2 = FAILs remain, rounds left (fix, re-run) · 3 = FAILs remain, rounds used up (report to user) · 1 = error
 // Needs puppeteer-core (looked up from the current folder, then this script's folder):  npm i -D puppeteer-core
 // Only opens local pages: a file, or localhost / 127.0.0.1 / [::1] / *.localhost / *.test.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -42,6 +43,9 @@ const chrome = opt('chrome') || process.env.CHROME_PATH || ['/usr/bin/google-chr
 if (!chrome) { console.error('gate: Chrome not found. Pass --chrome /path or set CHROME_PATH.'); process.exit(1); }
 
 const widths = String(opt('widths', '1440x900,390x844')).split(',').map((s) => s.split('x').map(Number));
+const stops = String(opt('stops', '0,25,50,75,100')).split(',').map(Number).filter((n) => n >= 0 && n <= 100);
+const stopWait = Number(opt('wait', 900));
+const CDN_OK = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|rsms\.me|api\.fontshare\.com|cdn\.fontshare\.com)$/i;
 const statePath = path.resolve(opt('state', '.ma-ui/gate.json'));
 const outDir = path.join(path.dirname(statePath), 'gate');
 fs.mkdirSync(outDir, { recursive: true });
@@ -202,6 +206,74 @@ const PAGE_CHECKS = ({ w, h }) => {
     }
     const body = document.body.innerText; const m = body.match(new RegExp(SLOP.source, 'gi'));
     if (m && m.length) add('WARN', 'copy-slop-body', 'body', `${m.length} hype words in body copy: ${[...new Set(m.map((x) => x.toLowerCase()))].slice(0, 6).join(', ')}`);
+    const TELL = /(in today'?s fast[- ]paced world|whether you'?re an? .{1,40} or an? |look no further|we'?ve got you covered|best[- ]in[- ]class|state[- ]of[- ]the[- ]art|trusted by (thousands|industry leaders|leading))/i;
+    const tells = body.match(new RegExp(TELL.source, 'gi'));
+    if (tells) add('WARN', 'copy-tells', 'body', `template phrases: ${[...new Set(tells.map((x) => x.toLowerCase()))].slice(0, 4).join(' · ')}`);
+    for (const e of document.querySelectorAll('h1,h2,h3')) {   // "Fast. Simple. Secure." three-part slogans
+      const t = e.textContent.trim();
+      if (visible(e) && /^(\p{L}+[.!]\s*){3}$/u.test(t)) add('WARN', 'copy-slogan', sel(e), `three-part slogan "${t}": say one specific thing instead`);
+    }
+
+    // template layout tells (measured in the rendered page)
+    const blocks = [...document.querySelectorAll('body *')].filter(visible).slice(0, 5000);
+    // eyebrow: small uppercase, letter-spaced text sitting right above a heading
+    const eyebrows = blocks.filter((e) => {
+      const t = e.textContent.trim(); if (!t || t.length > 40 || e.children.length > 2) return false;
+      const s = cs(e); if (s.textTransform !== 'uppercase' && t !== t.toUpperCase()) return false;
+      if (parseFloat(s.fontSize) > 15 || parseFloat(s.letterSpacing) < 0.5) return false;
+      let n = e.nextElementSibling; while (n && !visible(n)) n = n.nextElementSibling;
+      return !!n && /^H[1-3]$/.test(n.tagName);
+    });
+    if (eyebrows.length >= 2) add('WARN', 'eyebrow', eyebrows.slice(0, 3).map(sel).join(' · '), `${eyebrows.length} small uppercase labels sit above headings: delete them and let the heading say it (or keep one if it's a real, deliberate device)`);
+    // middot pills: short chips/inline items joined by · or •
+    const middot = blocks.filter((e) => e.children.length === 0 && /^[·•]$/.test(e.textContent.trim())).length
+      + blocks.filter((e) => e.children.length === 0 && /\S+\s[·•]\s\S+\s[·•]\s\S+/.test(e.textContent) && e.textContent.trim().length < 60).length;
+    if (middot >= 2) add('WARN', 'middot-pills', 'page', `${middot} "Label · Label · Label" rows: put metadata in a sentence, a caption or a table`);
+    // thick coloured side borders on cards, quotes and alerts
+    const sideBorders = blocks.filter((e) => { const s = cs(e), w = parseFloat(s.borderLeftWidth);
+      return w >= 3 && w <= 9 && s.borderLeftStyle !== 'none' && parseFloat(s.borderRightWidth) < 1 && e.getBoundingClientRect().height > 30; });
+    if (sideBorders.length >= 2) add('WARN', 'side-border', sideBorders.slice(0, 3).map(sel).join(' · '), `${sideBorders.length} elements with a thick coloured left border: separate with space and type; give quotes typographic treatment`);
+    // decorative numbering: "01" / "02" / "03" labels on sections or cards
+    const numbered = blocks.filter((e) => e.children.length === 0 && /^0\d\.?$/.test(e.textContent.trim()));
+    if (numbered.length >= 3 && !document.querySelector('ol')) add('WARN', 'decor-numbers', numbered.slice(0, 3).map(sel).join(' · '), `${numbered.length} "01 / 02 / 03" labels: keep numbers only for real sequences (steps, clauses), let the layout order the rest`);
+    // a rule between every section
+    const rules = document.querySelectorAll('hr').length + [...document.querySelectorAll('section')].filter((s) => parseFloat(cs(s).borderBottomWidth) >= 1 || parseFloat(cs(s).borderTopWidth) >= 1).length;
+    if (rules >= 3) add('WARN', 'stray-lines', 'page', `${rules} lines between sections: separate with space, type size and background changes; keep lines only where they do a job (tables, forms, ledgers)`);
+    // images without reserved space (layout shift)
+    const unsized = [...document.images].filter((i) => !i.getAttribute('width') && !i.getAttribute('height') && cs(i).aspectRatio === 'auto' && !i.closest('[style*="aspect-ratio"]'));
+    if (unsized.length) add('WARN', 'img-unsized', unsized.slice(0, 3).map(sel).join(' · '), `${unsized.length} images without width/height or aspect-ratio: the page jumps while they load`);
+    // straight quotes in visible headings and quotes
+    const straight = [...document.querySelectorAll('h1,h2,h3,blockquote,q')].filter((e) => visible(e) && /["']|\s'|'\s/.test(e.textContent) && !/[“”‘’]/.test(e.textContent));
+    if (straight.length) add('WARN', 'straight-quotes', straight.slice(0, 3).map(sel).join(' · '), 'straight quotes in headings or quotes: use “ ” ‘ ’');
+
+    // fonts actually loaded (a display font silently falling back to a system font)
+    const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|-apple-system|blinkmacsystemfont|segoe ui|arial|helvetica( neue)?|times( new roman)?|georgia|verdana|courier( new)?|roboto)$/i;
+    for (const sel_ of ['h1', 'body']) {
+      const el = document.querySelector(sel_); if (!el) continue;
+      const fam = cs(el).fontFamily.split(',')[0].replace(/["']/g, '').trim(); if (!fam || GENERIC.test(fam)) continue;
+      const faces = [...document.fonts].filter((f) => f.family.replace(/["']/g, '').trim().toLowerCase() === fam.toLowerCase());
+      if (!faces.length) add('WARN', 'font-not-loaded', sel_, `"${fam}" has no @font-face on the page, so it only shows if the visitor has it installed`);
+      else if (!faces.some((f) => f.status === 'loaded')) add('FAIL', 'font-fallback', sel_, `"${fam}" is declared but never loaded (${[...new Set(faces.map((f) => f.status))].join('/')}), so the text falls back to a system font`);
+    }
+
+    // first-paint flash: a dark page whose html/body ground is white or unset flashes white before it paints
+    {
+      const parse2 = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { rgb: v.slice(0, 3), a: v[3] ?? 1 }; };
+      const L = (rgb) => lum(rgb);
+      const ground = [document.documentElement, document.body].map((e) => parse2(cs(e).backgroundColor)).find((c) => c && c.a > 0.5);
+      const big = [...document.querySelectorAll('body > *, main > *, section')].filter(visible).map((e) => ({ e, r: e.getBoundingClientRect() }))
+        .sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
+      const bigBg = big && bgOf(big.e);
+      if (bigBg && L(bigBg) < 0.06 && (!ground || L(ground.rgb) > 0.5))
+        add('FAIL', 'first-paint-flash', 'html, body', 'the page is dark but html/body have no dark background, so it flashes white before it paints: set the ground on html, body in the first CSS rule');
+    }
+
+    // videos that never became playable
+    for (const v of document.querySelectorAll('video')) {
+      if (!visible(v)) continue;
+      if (v.error || (v.networkState === 3 && v.readyState === 0)) add('FAIL', 'video-broken', sel(v), `video failed to load${v.error ? ` (code ${v.error.code})` : ' (no usable source)'}`);
+      else if (v.readyState < 2) add('WARN', 'video-not-ready', sel(v), `video still not playable after scrolling through (readyState ${v.readyState}); check preload, format and size`);
+    }
 
     // RTL basics
     const rtl = document.documentElement.dir === 'rtl' || /^(ar|fa|ur|he)\b/i.test(document.documentElement.lang);
@@ -242,12 +314,45 @@ const PAGE_CHECKS = ({ w, h }) => {
 // ---------------------------------------------------------------- run
 try {
   for (const [w, h] of widths) {
-    const page = await browser.newPage(); const errs = [];
+    const page = await browser.newPage(); const errs = []; const remote = new Map();
     page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('response', (r) => {
+      const t = r.request().resourceType(); if (!['image', 'media', 'font'].includes(t)) return;
+      try { const u = new URL(r.url()); const own = /^https?:/.test(url) ? new URL(url).host : '';
+        if (/^https?:$/.test(u.protocol) && u.host !== own && !CDN_OK.test(u.hostname)) remote.set(u.host, (remote.get(u.host) || 0) + 1); } catch {}
+    });
     await open(page, w, h); await warmScroll(page);
     for (const f of await page.evaluate(PAGE_CHECKS, { w, h })) add(f.level, f.id, f.where, f.msg);
     if (errs.length) add('FAIL', 'console-error', `${w}px`, [...new Set(errs)].slice(0, 3).join(' | ').slice(0, 300));
     await page.screenshot({ path: path.join(outDir, `${w}.png`), fullPage: false });
+    if (remote.size && w === widths[0][0]) add('WARN', 'hotlinked', [...remote.keys()].slice(0, 4).join(' · '), `${[...remote.values()].reduce((a, b) => a + b, 0)} images, videos or fonts load from other sites: download them into the project before shipping`);
+
+    // scroll checkpoints: photograph the page where it changes, and catch pinned stages that don't move
+    const shots = [];
+    for (const pct of stops) {
+      const pin = await page.evaluate(async (pct, wait) => {
+        const max = document.scrollingElement.scrollHeight - innerHeight;
+        scrollTo(0, Math.round((max * pct) / 100)); await new Promise((r) => setTimeout(r, wait));
+        // a pinned stage: a sticky element held at its top, about a screen tall, inside a much taller parent
+        for (const e of document.querySelectorAll('body *')) {
+          const s = getComputedStyle(e); if (s.position !== 'sticky') continue;
+          const r = e.getBoundingClientRect(), pr = e.parentElement.getBoundingClientRect(), top = parseFloat(s.top) || 0;
+          if (Math.abs(r.top - top) < 2 && r.height > innerHeight * 0.6 && pr.height > innerHeight * 1.3 && pr.top < 0 && pr.bottom > innerHeight)
+            return (e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/)[0] : '')) + ' in ' + (e.parentElement.id ? '#' + e.parentElement.id : e.parentElement.tagName.toLowerCase());
+        }
+        return null;
+      }, pct, stopWait);
+      const file = path.join(outDir, `${w}-${String(pct).padStart(3, '0')}.png`);
+      const buf = await page.screenshot({ path: file, fullPage: false });
+      shots.push({ pct, pin, hash: createHash('sha1').update(buf).digest('hex') });
+    }
+    const stuck = new Map();   // one finding per stage, spanning every frozen checkpoint pair
+    for (let i = 1; i < shots.length; i++) {
+      const a = shots[i - 1], b = shots[i];
+      if (a.pin && a.pin === b.pin && a.hash === b.hash) { const r = stuck.get(a.pin) || [a.pct, b.pct]; r[1] = b.pct; stuck.set(a.pin, r); }
+    }
+    for (const [pin, [from, to]] of stuck) add('FAIL', 'stuck-stage', `${w}px ${from}%→${to}%`, `pinned stage ${pin} looks identical from ${from}% to ${to}% of the scroll: it isn't moving (not pinning, loop not running, or frames not loaded)`);
+    await page.evaluate(() => scrollTo(0, 0));
 
     if (w <= 480) {   // also a 320px walk for anything past the screen
       await page.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true }); await sleep(400);
@@ -306,7 +411,7 @@ fs.writeFileSync(statePath, JSON.stringify(state, null, 1));
 const round = state.rounds.length, max = state.max;
 if (flag('json')) console.log(JSON.stringify({ round, max, findings }, null, 1));
 else {
-  console.log(`Ma-UI gate · ${target} · round ${round}/${max} · ${fails.length} FAIL · ${warns.length} WARN · screenshots in ${path.relative(process.cwd(), outDir)}/`);
+  console.log(`Ma-UI gate · ${target} · round ${round}/${max} · ${fails.length} FAIL · ${warns.length} WARN · screenshots (top + scroll checkpoints ${stops.join('/')}%) in ${path.relative(process.cwd(), outDir)}/`);
   for (const f of [...fails, ...warns]) console.log(`${f.level === 'FAIL' ? '✗ FAIL' : '! WARN'}  ${f.id.padEnd(20)} ${f.where}  ${f.msg}`);
 }
 if (!fails.length) { if (!flag('json')) console.log('✓ no FAIL left. Review the WARNs, look at the screenshots, then show the user.'); process.exit(0); }

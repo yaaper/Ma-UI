@@ -78,6 +78,11 @@ Tell the user to save the files into **`design-assets/raw/`** in the project, us
 8. **No text inside images** unless the concept needs it. Generated lettering is often garbled; real text goes in HTML.
 9. **Say what to avoid:** "no watermark, no border, no extra objects, no text, no people unless stated, no lens flare, no vignette".
 10. **Animation notes help the model:** "clouds should be separate and soft-edged (they will drift)", "keep the water surface large and calm (it will ripple)".
+11. **One style block, reused word for word.** Write the medium, lens or line, palette, light and background once, and paste it into every prompt of the set, so the pictures match.
+12. **Be specific about the subject:** what it's doing, what it's made of, where the light comes from, how close the camera is, what's out of frame. Vague prompts give everyone the same picture.
+13. **A recurring character or object gets a character sheet first** (full body or object from several angles on a plain background). Show it to the user, then use it as the reference image for every pose and scene.
+14. **A recurring brand object helps:** the concept's one object (the board, the badge, the bus) can come back in every image, which ties the set together.
+15. **Never use a real person's likeness without their permission,** and never real brands' logos as if they endorsed the project.
 
 ### Prompt template
 ```
@@ -117,7 +122,8 @@ When the files arrive in `design-assets/raw/`:
 ### Check every image (look at it)
 - Does it match the asset list: framing, safe zone, plain background where asked?
 - Is it consistent with the style anchor: light direction, palette, level of detail?
-- **Artefacts:** garbled text, extra limbs or objects, seams, blur, watermarks.
+- **Artefacts:** garbled text, extra or missing fingers and limbs, doubled or upside-down objects, wrong labels, seams, blur, watermarks.
+- **Small-size check** for anything that also becomes a share image or thumbnail: the idea must still read at ~160px wide. If it doesn't, simplify the picture.
 - **Size:** chat apps usually output ~1–2K pixels. That's fine for most uses. For a full-bleed hero, plan the crop and parallax margin around it (don't upscale blindly).
 - **State variants:** overlay them on the base image. Same framing? If not, request a retake.
 
